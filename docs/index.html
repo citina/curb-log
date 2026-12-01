@@ -6,12 +6,14 @@
 <title>Curb Log</title>
 <!-- Home Screen: the app name, icon and "Add to Home Screen" button (home.js) -->
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/curb-192.png">
-<link rel="apple-touch-icon" href="icons/curb-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/curb-192.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/curb-180.png?v=2">
 <meta name="apple-mobile-web-app-title" content="Curb Log">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2ef">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
 <script src="home.js" data-app="Curb Log" defer></script>
+<!-- Visit counts: GoatCounter, no cookies; the note at the end of the page says so. It comes after home.js, which sets what it records. -->
+<script data-goatcounter="https://citina.goatcounter.com/count" defer src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -81,6 +83,7 @@
   .about p:not(.eyebrow){margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
   .about a{color:var(--accent-ink)}
   .about b{color:var(--ink);font-weight:600}
+  .about p.visits{margin-top:16px;font-size:13px;color:var(--ink-3)}
   .sibs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 0}
   @media (max-width:640px){ .sibs{grid-template-columns:minmax(0,1fr)} }
   .sib.wide{grid-column:1/-1}   /* the third card, the other city, takes the whole row */
@@ -244,6 +247,7 @@
       <a class="sib" href="https://citina.github.io/la-streets/streets/"><div class="sib-name">LA Street Rules</div><div class="sib-txt">Any block in the City of Los Angeles: search a street or use your location for its sweeping day, hours and weeks, how often meter officers come by, and what else gets ticketed there.</div></a>
       <a class="sib wide" href="https://citina.github.io/sf-streets/"><div class="sib-name">SF Streets</div><div class="sib-txt">The same idea for San Francisco, on one map: for drivers, whether you can park on a block and for how long, with its cleaning, meters and tickets; for people walking, what gets reported to police and how often people walking are hit around a spot you pick.</div></a>
     </div>
+    <p class="visits"><b>Visit counts.</b> To count visits, the page tells GoatCounter which page you opened, the site that linked here (or that you opened it from your Home Screen), your screen size and any tap on “Add to Home Screen” (on Android, also whether you then installed it). GoatCounter also sees your browser and system and, from your IP address, your country (and state, in the US). It uses no cookies, and it doesn't save your IP address with the counts, though it holds it for 8 hours after your visit to tell repeat visits apart.</p>
   </section>
 
   <p class="foot" id="foot"></p>
