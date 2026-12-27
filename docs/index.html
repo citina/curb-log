@@ -90,7 +90,17 @@
     .mast .upd{grid-area:2/1}
     .mast .upd:empty,.mast .dot{display:none}
   }
-  .intro{margin:0 0 16px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+  .intro{margin:0 0 12px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+  /* how to use, the same block as on USC Street Parking */
+  .howto{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 20px;margin:0 0 18px;font-size:15px;line-height:1.4;color:var(--ink-2)}
+  .howto-lab{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+  .howto ol{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0;padding:0;list-style:none;counter-reset:step}
+  .howto li{counter-increment:step;position:relative;padding-left:28px}
+  .howto li::before{content:counter(step);position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;
+                    background:var(--ink);color:var(--plane);font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+                    font-size:12px;font-weight:600;line-height:20px;text-align:center}
+  .howto b{color:var(--ink);font-weight:600}
+  @media (max-width:700px){ .howto{flex-direction:column;gap:8px} .howto ol{flex-direction:column;gap:6px} }
   /* about these pages, with the sister sites, after the views */
   .about{margin:28px 0 0;padding-top:20px;border-top:1px solid var(--rule)}
   .about p:not(.eyebrow){margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
@@ -139,6 +149,8 @@
         min-height:40px;padding:0 12px;background:var(--surface);color:var(--ink-2);
         border:1px solid var(--edge);border-radius:9px}
   .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .chip .tag{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+             opacity:.7;margin-left:6px}
   .grid-scroll{overflow-x:auto;padding-bottom:4px}
   .heat{display:grid;gap:2px;min-width:560px}
   .heat .hcol.half{opacity:.5}
@@ -243,7 +255,15 @@
     <h1>Curb Log</h1>
     <span class="sub" id="sub">USC · street parking</span>
   </header>
-  <p class="intro">How much street parking is usually available near an office at USC, by half hour and weekday, from LADOT's curb sensors. Basis is where the places and hours are picked; Pattern is the answer.</p>
+  <p class="intro">How much street parking is usually free near USC on Vermont Ave and 36th St, by weekday and half hour, from LADOT's curb sensors.</p>
+  <div class="howto"><span class="howto-lab">How to use</span>
+    <ol>
+      <li>See how many spaces are <b>free right now</b></li>
+      <li>Read the grid: each number is how many spaces are usually free that half hour</li>
+      <li>Pick a day and time under <b>If I go at…</b> for one answer</li>
+      <li>Open <b>Basis</b> to see the spaces on a map</li>
+    </ol>
+  </div>
 
   <nav class="nav" role="tablist">
     <button role="tab" data-view="basis" aria-selected="false">1 · Basis</button>
@@ -278,7 +298,7 @@ var S = {
   period: null,      // which period's grid is on screen
   data: null,        // data.json, published by CI
   map: null,         // map.json: the Basis map's size and each space's position on it
-  live: null,        // {cluster: {free, occ, unknown, total, newest}}
+  live: null,        // {cluster: {free, occ, unknown, closed, total, newest}}
   liveErr: null,
   liveAt: null,
   basis: null,       // the user's edited basis (local until applied)
@@ -340,13 +360,38 @@ function periodById(id) {
   return null;
 }
 function curPeriod() { return periodById(S.period) || (S.data.periods || [])[0] || null; }
-/* What "usual" means in the live panel: the open-ended period while one is
-   running, and once the study has closed (Fall 2026 ended 4 Dec) the newest
-   period, which is listed first — the term, never summer. */
+function periods() { return (S.data && S.data.periods) || []; }
+function todayIso() {
+  var n = laNow(), m = n.getMonth() + 1, d = n.getDate();
+  return n.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+}
+function shortDay(iso) {
+  return new Date(iso + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+function isUpcoming(p) { return p.start > todayIso(); }
+function inProgress(p) { var t = todayIso(); return p.start <= t && (!p.end || t <= p.end); }
+/* What "usual" means in the live panel, and the grid the page opens on: the
+   newest term with a week behind it (five weekdays). So a new term takes over
+   once it has a week of its own, and until then the last one stands, since a
+   finished term is a better guide than two days of a new one. Never summer
+   (term: false). */
 function livePeriod() {
-  var ps = (S.data && S.data.periods) || [];
-  for (var i = 0; i < ps.length; i++) if (!ps[i].end) return ps[i];
-  return ps[0] || null;
+  var ps = periods(), full = null, any = null, i, p;
+  for (i = 0; i < ps.length; i++) {
+    p = ps[i];
+    if (p.term === false || !p.days) continue;
+    if (!any || p.start > any.start) any = p;
+    if (p.days >= 5 && (!full || p.start > full.start)) full = p;
+  }
+  return full || any || ps[0] || null;
+}
+/* the period chips: those that have begun, newest first, then the ones to come */
+function periodsInOrder() {
+  return periods().slice().sort(function (a, b) {
+    var ua = isUpcoming(a), ub = isUpcoming(b);
+    if (ua !== ub) return ua ? 1 : -1;
+    return (a.start < b.start ? -1 : 1) * (ua ? 1 : -1);
+  });
 }
 
 /* ---------- cells ----------
@@ -416,6 +461,18 @@ function allSpaces() {
   return out;
 }
 
+/* Spaces that can't be parked in at this minute: the posted hours in data.json
+   (street cleaning on 36th St). They count as not free here, as in the grid. */
+function closedNow(c) {
+  var out = {}, n = laNow(), dow = laDow(), nth = Math.floor((n.getDate() - 1) / 7) + 1,
+      min = n.getHours() * 60 + n.getMinutes();
+  ((S.data.clusters[c] || {}).no_parking || []).forEach(function (r) {
+    if (r.dow === dow && r.weeks.indexOf(nth) >= 0 && min >= r.start && min < r.end)
+      r.spaces.forEach(function (sid) { out[sid] = r; });
+  });
+  return out;
+}
+
 function fetchLive() {
   if (!S.data) return Promise.resolve();
   var ids = allSpaces();
@@ -428,10 +485,11 @@ function fetchLive() {
       rows.forEach(function (r) { by[r.spaceid] = r; });
       var now = Date.now(), out = {};
       Object.keys(S.data.clusters).forEach(function (c) {
-        var o = { free: 0, occ: 0, unknown: 0, total: 0, newest: Infinity };
+        var o = { free: 0, occ: 0, unknown: 0, closed: 0, total: 0, newest: Infinity }, shut = closedNow(c);
         S.data.clusters[c].spaces.forEach(function (sid) {
           var r = by[sid];
           o.total++;
+          if (shut[sid]) { o.closed++; o.why = shut[sid].why; o.until = shut[sid].end; return; }
           if (!r) { o.unknown++; return; }
           var ageMin = (now - Date.parse(r.eventtime + "Z")) / 60000;
           if (ageMin < o.newest) o.newest = ageMin;
@@ -568,9 +626,9 @@ function render() {
   S.afterRender.forEach(function (fn) { fn(); });
 
   var d = S.data, pr = curPeriod();
-  document.getElementById("sub").textContent = pr
-    ? pr.label + " · " + pr.days + (pr.days === 1 ? " weekday" : " weekdays")
-    : "no data yet";
+  document.getElementById("sub").textContent = !pr ? "no data yet"
+    : pr.label + " · " + (pr.days ? pr.days + (pr.days === 1 ? " weekday" : " weekdays")
+                                  : isUpcoming(pr) ? "starts " + shortDay(pr.start) : "no data yet");
   document.getElementById("foot").innerHTML =
     "Sensor data from LADOT via <a href='https://data.lacity.org/Transportation/LADOT-Parking-Meter-Occupancy/e7h6-4a3e'>data.lacity.org</a>" +
     (d.data_through ? " · grid data through " + throughLabel(d.data_through) : "") +
@@ -588,8 +646,8 @@ function viewPattern() {
   if ((d.periods || []).length > 1) {
     var sel = el("div", "chips");
     sel.style.marginBottom = "14px";
-    d.periods.forEach(function (p) {
-      var b = el("button", "chip", p.label);
+    periodsInOrder().forEach(function (p) {
+      var b = el("button", "chip", p.label + (isUpcoming(p) ? "<span class='tag'>upcoming</span>" : ""));
       b.setAttribute("aria-pressed", pr && pr.id === p.id ? "true" : "false");
       b.onclick = function () { S.period = p.id; render(); };
       sel.appendChild(b);
@@ -597,6 +655,7 @@ function viewPattern() {
     f.appendChild(sel);
   }
   if (!pr) { f.appendChild(banner("Nothing collected yet.", true)); return f; }
+  if (!pr.days) { f.appendChild(upcomingCard(pr)); return f; }
 
   var st = el("div", "stats");
   addStat(st, S.data.slot_min + " min", "per cell");
@@ -609,21 +668,38 @@ function viewPattern() {
           "covering");
   f.appendChild(st);
 
-  /* a period other than the one "usual" refers to is the summer contrast; the
-     term has an end date too now, so having one no longer singles summer out */
-  if (pr !== livePeriod()) {
+  if (pr.term === false) {
     f.appendChild(banner("<strong>" + pr.label + " does not predict term time.</strong> " +
       "Measured on these blocks, midday vacancy ran about 49% in summer and 6% once classes " +
       "resumed. Read this grid as a contrast, never as a forecast.", true));
-  } else if (!pr.end && pr.days < 5) {
+  } else if (inProgress(pr) && pr.days < 5) {
     f.appendChild(banner("<strong>Too early to read the pattern.</strong> " + pr.days +
       (pr.days === 1 ? " weekday" : " weekdays") + " so far. The live numbers above are real; the grid " +
-      "below fills in as polls accumulate and as LADOT publishes its archive — August lands in early October.", true));
+      "below fills in as checks accumulate, and LADOT’s archive replaces them about two months later.", true));
   }
 
   Object.keys(d.clusters).sort().forEach(function (c) { f.appendChild(clusterCard(c)); });
   f.appendChild(predictCard());
   return f;
+}
+
+/* A period with nothing collected yet: a term still to come, or one on its
+   first morning. No empty grids; it says when it starts and points at the
+   period "usual" comes from meanwhile. */
+function upcomingCard(pr) {
+  var card = el("div", "card"), lp = livePeriod();
+  card.appendChild(el("h2", null, isUpcoming(pr) ? pr.label + " starts " + shortDay(pr.start)
+                                                : pr.label + " has just begun"));
+  var p = el("p", "hint", (pr.end ? "Classes run " + shortDay(pr.start) + "–" + shortDay(pr.end) + ". " : "") +
+    "The grid fills in from the first day, half hour by half hour." +
+    (lp && lp !== pr ? " Until it does, " + lp.label + " is the closest guide." : ""));
+  card.appendChild(p);
+  if (lp && lp !== pr) {
+    var b = el("button", "btn secondary", "See " + lp.label);
+    b.onclick = function () { S.period = lp.id; render(); };
+    card.appendChild(b);
+  } else p.style.marginBottom = "0";
+  return card;
 }
 
 function verdict() {
@@ -661,6 +737,7 @@ function verdict() {
     var r = el("div", "vrow"), nm = el("div", "nm");
     r.appendChild(el("span", "big", String(o.free)));
     nm.appendChild(el("div", null, place(c) + " <span style='opacity:.6'>of " + o.total + "</span>"));
+    if (o.closed) nm.appendChild(el("div", "cmp", o.closed + " closed for " + o.why + " until " + hourLabel(o.until / 60)));
     if (inGrid) nm.appendChild(el("div", "cmp", cl
       ? "usually " + fmt1(cl.meanFree) + " free" + (cl.partial ? " of " + standInLabel(cl.partial) : "") +
         " (" + cl.days + (cl.days === 1 ? " day" : " days") + " of data)"
@@ -1090,9 +1167,11 @@ function viewBasis() {
   h.appendChild(el("h2", null, "How long"));
   h.appendChild(el("p", "hint",
     "Sensors on these blocks came online " +
-    new Date(d.sensors_live + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) +
-    "; term began " + new Date(d.term_start + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) +
-    ". Polling runs until stopped, and LADOT's archive backfills about two months in arrears."));
+    new Date(d.sensors_live + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) +
+    ". Terms covered: " + periods().filter(function (p) { return p.term !== false; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : 1; })
+      .map(function (p) { return p.label + " (" + shortDay(p.start) + (p.end ? "–" + shortDay(p.end) : " on") + ")"; }).join(", ") +
+    ". Our own checks run every five minutes on weekdays, and LADOT's archive backfills about two months in arrears."));
   var fl = el("div", "field");
   fl.appendChild(el("div", "label", "<span class='name'>Stop collecting on</span><span class='aside'>optional</span>"));
   var di = el("input"); di.type = "date"; di.value = S.basis.until || "";
@@ -1146,7 +1225,7 @@ fetch("data.json", { cache: "no-store" })
   .then(function (j) {
     S.data = j;
     if (j.data_through) document.getElementById("upd").textContent = "Updated " + updLabel(j.data_through);
-    S.period = j.default_period;
+    S.period = (livePeriod() || {}).id || j.default_period;
     S.basis = loadBasis() || defaultBasis();
     return mapLoad;
   })

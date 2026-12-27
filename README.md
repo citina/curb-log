@@ -30,6 +30,14 @@ touching the pollers, and a space added later already has its history. To
 change one, pick the spaces on the page's Basis map (tap one, or drag a box
 around several) and paste the block it gives you into a chat with Claude.
 
+**`tools/no_parking.json` lists the posted hours when spaces can't be parked
+in.** On 36th St that is street cleaning, 12–2 pm on the 1st and 3rd Wednesday
+of the month for the north side (6 spaces) and the 1st and 3rd Thursday for the
+south side (5 spaces). During those hours the build counts the spaces as not
+free whatever their sensors say, and the page's "free right now" does the same.
+The Vermont blocks have no sweeping schedule in USC Street Parking's data, so
+none is listed for them.
+
 Places used to be LADOT hundred-blocks. That cut six sensored spaces between
 37th St and 37th Pl out of the middle of the Vermont stretch, because their
 block face (3700/3701) runs on south of 37th Pl, which was then out of scope.
@@ -134,11 +142,14 @@ five minutes, and each run appends one line to `tools/data/ci/`:
 | Notifications | e-mail on a failed run, on recovery, and on auto-disable |
 
 The token is a fine-grained one limited to this repository with Actions: read and
-write, and it lives only in cron-job.org. **It was set to expire on 9 December
-2026, and polling stopped that day**: the last poll is 3:20 pm, five days after
-classes ended, so the term's grid lost nothing. To poll again, make a new token
-(GitHub shows them under Settings → Developer settings → Personal access tokens →
-Fine-grained tokens) and put it in the job's `Authorization` header. An expired
+write, and it lives only in cron-job.org. **The current token expires on 3 May
+2027**, the Monday after spring classes end. The fall token was set to expire on
+9 December 2026, and polling stopped that day: the last poll is 3:20 pm, five
+days after classes ended, so the fall grid lost nothing. A new term needs a new
+token: make it on GitHub (Settings → Developer settings → Personal access tokens
+→ Fine-grained tokens), put it in the job's `Authorization` header, re-enable
+the job if cron-job.org disabled it after the failures, and record the new
+expiry date here. An expired
 token answers 401 rather than 204, which the
 job's failure e-mail surfaces instead of the polling just going quiet. The
 dispatches after 4:30 poll nothing (`poll_live.py` applies the exact window), but
@@ -182,13 +193,16 @@ half-hour cells from 8am to 4:30pm, segmented by period:
 | Period | From | Source |
 |---|---|---|
 | Summer 2026 | 12 May (sensors installed) – 23 Aug | archive |
-| Fall 2026 term | 24 Aug (classes began) – 4 Dec (classes ended) | polls, then archive as it publishes |
+| Fall 2026 | 24 Aug (classes began) – 4 Dec (classes ended) | polls, then archive as it publishes |
+| Spring 2027 | 11 Jan (classes begin) – 30 Apr (classes end) | polls, then archive as it publishes |
 
 They are aggregated separately and never averaged together. On these exact
 spaces midday vacancy ran ~49% in summer and ~6% in term; a blended figure is
 worse than either. The page shows one period at a time and labels summer as a
 contrast, not a forecast. USC holidays and non-teaching days are left out of
-both ([list](docs/METHOD.md#days-left-out)).
+all of them ([list](docs/METHOD.md#days-left-out)). A term with nothing collected
+yet is still published, empty, and the page shows it as an upcoming tab; the
+page opens on the newest term that has five weekdays of data.
 
 The archive contribution is cached per extract file in `tools/archive_cells.json`,
 so a run holding only some extracts (a new month arriving alone) recomputes what
@@ -197,11 +211,13 @@ newly published months, streams each into `tools/usc_YYYY_MM.csv` with
 `fetch_history.py`, and commits the updated cache; the next build folds it in.
 
 The cache is stamped with the window and slot its cells were cut to, the
-method they were swept with (`--stale-hours`, `--min-known`) and the places they
-were swept over. Changing any of them needs every extract in the cache present
+method they were swept with (`--stale-hours`, `--min-known`), the places they
+were swept over and the posted no-parking hours. Changing any of them needs
+every extract in the cache present
 to recompute — `build_data.py` stops with a message rather than leave columns
 empty, mix two methods or credit a place with spaces it no longer has. In CI, a
-push that changes `tools/places.json` starts `archive.yml`, which re-fetches the
+push that changes `tools/places.json` or `tools/no_parking.json` starts
+`archive.yml`, which re-fetches the
 months whose extracts aren't committed (`build_data.py --stale-extracts` names
 them); a poll's rebuild that fails meanwhile still commits its snapshot.
 Holidays and periods are applied when days are summed, so editing those needs
@@ -210,12 +226,14 @@ no recompute.
 nearby) is committed; later months' extracts stay out of git, and
 `fetch_history.py` re-streams any month.
 
-**The study ends with Fall 2026**, so the term is closed at 4 December in
-`PERIODS` and `archive.yml` folds in no month after 2026-12. Through 30 October
-the term's grid is the archive; 2 November – 4 December (21 of 68 teaching days)
-stays on polls until LADOT publishes November (due about early January 2027) and
-December (about early February), which `archive.yml` folds in on its daily check
-with no one touching anything.
+**Each term is closed at its last day of classes** in `PERIODS` (Fall 2026 at
+4 December, Spring 2027 at 30 April), and `archive.yml` folds in no month after
+2027-04, the last period's last month. Through 30 October the fall grid is the
+archive; 2 November – 4 December (21 of 68 teaching days) stays on polls until
+LADOT publishes November (due about early January 2027) and December (about
+early February), which `archive.yml` folds in on its daily check with no one
+touching anything. Spring fills the same way: polls first, each month's archive
+about two months later.
 
 **Polls validated against the archive, December 2026.** On the 31 teaching days
 both cover (16 September – 30 October), the polls read **+1.3 spaces high on

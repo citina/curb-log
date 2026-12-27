@@ -29,6 +29,11 @@ the cluster's spaces are known.
 
 Holidays and non-teaching days (EXCLUDED below) are left out of every pattern.
 
+POSTED NO-PARKING HOURS (no_parking.json: street cleaning on 36th St) make a
+space unusable whatever its sensor says, so during them it is counted as known
+and not free: an empty space you may not park in is not a free space. The
+place's free count is then the open spaces' share free x the open spaces.
+
 Our own polls are not an event log — they are snapshots — so each snapshot is
 held forward until the next one, capped at --hold minutes so a dropped run or a
 sleeping laptop becomes unobserved time rather than being papered over. A
@@ -51,20 +56,25 @@ from zoneinfo import ZoneInfo
 
 LA = ZoneInfo("America/Los_Angeles")
 
-# USC Fall 2026 classes ran Monday 24 August to Friday 4 December 2026. Sensors on
-# these blocks came online 12 May 2026; nothing exists before that. The study
-# ends with this term, so the term is closed at its last day of classes: polls
-# or archive months from later on (finals, recess, the spring term) belong to no
-# period and are never summed into it.
+# The terms studied, from usc.edu/academic-calendar: Fall 2026 classes ran Monday
+# 24 August to Friday 4 December 2026, Spring 2027 runs Monday 11 January to
+# Friday 30 April 2027. Sensors on these blocks came online 12 May 2026; nothing
+# exists before that. Each term is closed at its last day of classes, so polls
+# or archive months from in between (finals, recess) belong to no period and are
+# never summed into one. "term" separates the terms from the summer contrast.
+# Fall stays first: a page cached from before Spring was added takes the first
+# period as its default.
 PERIODS = [
-    {"id": "fall-2026",   "label": "Fall 2026 term", "start": "2026-08-24", "end": "2026-12-04"},
-    {"id": "summer-2026", "label": "Summer 2026",    "start": "2026-05-12", "end": "2026-08-23"},
+    {"id": "fall-2026",   "label": "Fall 2026",   "start": "2026-08-24", "end": "2026-12-04", "term": True},
+    {"id": "summer-2026", "label": "Summer 2026", "start": "2026-05-12", "end": "2026-08-23", "term": False},
+    {"id": "spring-2027", "label": "Spring 2027", "start": "2027-01-11", "end": "2027-04-30", "term": True},
 ]
 DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 # Left out of every pattern: USC holidays and non-teaching days, which aren't a
 # normal day at these curbs. Term dates are from usc.edu/academic-calendar;
-# Citina confirmed the whole list, summer holidays included, 2026-09-11.
+# Citina confirmed the 2026 list, summer holidays included, 2026-09-11. The
+# spring 2027 days were read from the same calendar on 2026-12-26.
 # Inclusive ranges; only weekdays are kept, since the grid is weekdays.
 NOT_NORMAL = [
     ("2026-05-25", "2026-05-25", "Memorial Day"),
@@ -77,6 +87,9 @@ NOT_NORMAL = [
     ("2026-12-05", "2026-12-08", "Study days"),
     ("2026-12-09", "2026-12-16", "Final exams"),
     ("2026-12-17", "2027-01-10", "Winter recess"),
+    ("2027-01-18", "2027-01-18", "Martin Luther King Jr. Day"),
+    ("2027-02-15", "2027-02-15", "Presidents' Day"),
+    ("2027-03-14", "2027-03-21", "Spring recess"),
 ]
 
 
@@ -109,6 +122,49 @@ def parse_window(s):
         return int(h) * 60 + int(m or 0)
     lo, hi = s.split("-")
     return mins(lo), mins(hi)
+
+
+def load_rules(path):
+    """no_parking.json -> [{'spaces': set, 'dow', 'weeks', 'start', 'end' (minutes), ...}]."""
+    if not os.path.exists(path):
+        return []
+    out = []
+    for r in json.load(open(path))["rules"]:
+        lo, hi = parse_window(f"{r['from']}-{r['to']}")
+        out.append(dict(r, spaces=sorted(r["spaces"]), start=lo, end=hi))
+    return out
+
+
+def windows(rules, first, last):
+    """Each rule's posted windows between two dates: [(start, end, spaces)]."""
+    out = []
+    d = first
+    while d <= last:
+        for r in rules:
+            if d.weekday() == r["dow"] and (d.day - 1) // 7 + 1 in r["weeks"]:
+                day = dt.datetime.combine(d, dt.time())
+                out.append((day + dt.timedelta(minutes=r["start"]), day + dt.timedelta(minutes=r["end"]),
+                            r["spaces"]))
+        d += dt.timedelta(days=1)
+    return out
+
+
+def while_closed(vacant, known, n_closed, n):
+    """(vacant, known) to credit while n_closed of a place's n spaces are closed.
+
+    vacant and known count the open spaces only. A closed space is known and
+    not free, so known grows by n_closed. An open space we can't see is taken to
+    be like the open ones we can, not like the closed ones, so vacant is scaled
+    to make vacant / known x n come out at vacant / known x (open spaces)."""
+    if not n_closed:
+        return vacant, known
+    n_open = n - n_closed
+    if n_open <= 0:
+        return 0, n
+    if known <= 0:
+        return 0, 0                      # no open space seen: nothing to say
+    k = known + n_closed
+    return vacant * (n_open / known) * (k / n), k
 
 
 class Acc:
@@ -177,7 +233,7 @@ def summarise(cells, sources, excluded):
     return out, days, srcs
 
 
-def load_archive(paths, cluster_spaces, acc, stale_h):
+def load_archive(paths, cluster_spaces, acc, stale_h, rules=()):
     """Exact sweep over each cluster's merged event log. Returns dates covered."""
     covered = set()
     stale = dt.timedelta(hours=stale_h)
@@ -199,6 +255,7 @@ def load_archive(paths, cluster_spaces, acc, stale_h):
             covered.add(d.isoformat())
             d += dt.timedelta(days=1)
 
+        posted = windows(rules, start.date(), end.date())
         for cluster, spaces in cluster_spaces.items():
             stream = []
             for s in spaces:
@@ -208,28 +265,43 @@ def load_archive(paths, cluster_spaces, acc, stale_h):
                     nxt = e[i + 1][0] if i + 1 < len(e) else end
                     if nxt - t > stale:                    # silent too long: stop trusting it
                         stream.append((t + stale, s, None))
+            # posted no-parking hours open and close like events of their own
+            for a, b, closed in posted:
+                for s in closed:
+                    if s in spaces and a < end and b > start:
+                        stream.append((max(a, start), s, "+closed"))
+                        stream.append((min(b, end), s, "-closed"))
             stream.sort(key=lambda x: x[0])
-            state = {}
+            state, closed_now = {}, set()
             prev = None
+
+            def counts():
+                # a closed space is known and not free, whatever its sensor says
+                return while_closed(sum(1 for s, st in state.items() if st == "V" and s not in closed_now),
+                                    sum(1 for s in state if s not in closed_now),
+                                    len(closed_now), len(spaces))
+
             for t, s, st in stream:
                 if prev is not None and t > prev:
-                    vals = list(state.values())
-                    acc.add(prev, t, cluster, vals.count("V"), len(vals), "archive")
-                if st is None:
+                    acc.add(prev, t, cluster, *counts(), "archive")
+                if st == "+closed":
+                    closed_now.add(s)
+                elif st == "-closed":
+                    closed_now.discard(s)
+                elif st is None:
                     state.pop(s, None)
                 else:
                     state[s] = st
                 prev = t
             if prev is not None and end > prev:
-                vals = list(state.values())
-                acc.add(prev, end, cluster, vals.count("V"), len(vals), "archive")
+                acc.add(prev, end, cluster, *counts(), "archive")
         print(f"  archive {os.path.basename(path)}: {len(ev)} spaces, "
               f"{sum(len(v) for v in ev.values()):,} events, {start:%-d %b}-{end:%-d %b}",
               file=sys.stderr)
     return covered
 
 
-def load_polls(data_dir, cluster_spaces, acc, hold_min, skip_dates):
+def load_polls(data_dir, cluster_spaces, acc, hold_min, skip_dates, rules=()):
     order_path = os.path.join(data_dir, "space_order.txt")
     if not os.path.exists(order_path):
         return 0
@@ -247,24 +319,34 @@ def load_polls(data_dir, cluster_spaces, acc, hold_min, skip_dates):
     snaps.sort()
     acc.latest_poll = snaps[-1][0] if snaps else None
     hold = dt.timedelta(minutes=hold_min)
+    posted = windows(rules, snaps[0][0].date(), snaps[-1][0].date()) if snaps and rules else []
+    posted = [(a, b, {pos[s] for s in closed if s in pos}) for a, b, closed in posted]
     for i, (t, st) in enumerate(snaps):
         b = min(snaps[i + 1][0], t + hold) if i + 1 < len(snaps) else t + hold
-        for c, cc in cols.items():
-            # uppercase only: lowercase marks a state >24h old and '?' no state,
-            # both unknown, exactly as the archive sweep drops silent sensors
-            have = [j for j in cc if j < len(st)]
-            v = sum(1 for j in have if st[j] == "V")
-            k = sum(1 for j in have if st[j] in "VO")
-            if len(have) == len(cc):
-                acc.add(t, b, c, v, k, "poll")
-            elif have:
-                # A line written before some of this place's spaces were collected
-                # (Vermont grew from 44 to 65 on 16 Sep 2026) would fail the 80%
-                # rule for the whole place. It is kept apart instead, as a stand-in
-                # over just the spaces it had, under "<place>~<n spaces>".
-                part = f"{c}~{len(have)}"
-                acc.sizes.setdefault(part, len(have))
-                acc.add(t, b, part, v, k, "poll")
+        # a snapshot held across the start or end of posted no-parking hours is
+        # cut there, so the closed spaces stop counting on the minute
+        cuts = sorted({t, b} | {x for w in posted for x in w[:2] if t < x < b})
+        for t0, t1 in zip(cuts, cuts[1:]):
+            closed = set().union(*[w[2] for w in posted if w[0] <= t0 < w[1]])
+            for c, cc in cols.items():
+                # uppercase only: lowercase marks a state >24h old and '?' no state,
+                # both unknown, exactly as the archive sweep drops silent sensors.
+                # A closed space is known and not free, whatever its sensor says.
+                have = [j for j in cc if j < len(st)]
+                shut = sum(1 for j in have if j in closed)
+                v, k = while_closed(sum(1 for j in have if st[j] == "V" and j not in closed),
+                                    sum(1 for j in have if st[j] in "VO" and j not in closed),
+                                    shut, len(have))
+                if len(have) == len(cc):
+                    acc.add(t0, t1, c, v, k, "poll")
+                elif have:
+                    # A line written before some of this place's spaces were collected
+                    # (Vermont grew from 44 to 65 on 16 Sep 2026) would fail the 80%
+                    # rule for the whole place. It is kept apart instead, as a stand-in
+                    # over just the spaces it had, under "<place>~<n spaces>".
+                    part = f"{c}~{len(have)}"
+                    acc.sizes.setdefault(part, len(have))
+                    acc.add(t0, t1, part, v, k, "poll")
     print(f"  polls: {len(snaps):,} snapshots used"
           + (f"; archive covers {len(skip_dates)} days, polls on those days ignored" if skip_dates else ""),
           file=sys.stderr)
@@ -306,6 +388,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--places", default="places.json", help="the places studied, each a named set of spaces")
     p.add_argument("--spaces", default="spaces.json")
+    p.add_argument("--no-parking", default="no_parking.json",
+                   help="posted hours when spaces can't be parked in (street cleaning)")
     p.add_argument("--archive", default="usc_*.csv", help="glob of LADOT archive extracts")
     p.add_argument("--archive-cache", default="archive_cells.json")
     p.add_argument("--data-dir", default="data")
@@ -338,6 +422,11 @@ def main():
             owner[s] = pl["id"]
         cluster_spaces[pl["id"]] = list(pl["spaces"])
     sizes = {c: len(ss) for c, ss in cluster_spaces.items()}
+    rules = load_rules(a.no_parking)
+    for r in rules:
+        for s in r["spaces"]:
+            if s not in meta:
+                sys.exit(f"{a.no_parking}: {s} isn't a sensored space in {a.spaces}")
 
     # The cache is keyed by extract file, so a run holding only some extracts
     # (CI holds only May-June; a new month arrives alone) recomputes what it has and
@@ -353,9 +442,12 @@ def main():
     # and was cut to 8-16.)
     stamp = {"grid": [ws, we, a.slot],
              "method": {"stale_hours": a.stale_hours, "min_known": a.min_known},
-             "places": {c: sorted(ss) for c, ss in cluster_spaces.items()}}
+             "places": {c: sorted(ss) for c, ss in cluster_spaces.items()},
+             # the posted hours are swept into the cells too (a cache from before
+             # there were any has no entry, which is the same as none)
+             "no_parking": [[r["dow"], r["weeks"], r["start"], r["end"], r["spaces"]] for r in rules]}
     was = {"grid": cache.get("grid", [480, 960, 30]), "method": cache.get("method"),
-           "places": cache.get("places")}
+           "places": cache.get("places"), "no_parking": cache.get("no_parking") or []}
     differs = [k for k in stamp if files and was[k] != stamp[k]]
     here = {os.path.basename(p) for p in glob.glob(a.archive)}
     gone = sorted(set(files) - here) if differs else []
@@ -379,7 +471,7 @@ def main():
     print("building:", file=sys.stderr)
     for path in sorted(glob.glob(a.archive)):
         one = Acc(ws, we, a.slot, sizes, a.min_known)
-        dates = load_archive([path], cluster_spaces, one, a.stale_hours)
+        dates = load_archive([path], cluster_spaces, one, a.stale_hours, rules)
         files[os.path.basename(path)] = {
             "dates": sorted(dates),
             "cells": {f"{c}|{k}|{day}": [round(x, 1) for x in v]
@@ -396,7 +488,7 @@ def main():
     if files:
         json.dump(dict(stamp, files=files), open(a.archive_cache, "w"), separators=(",", ":"))
         print(f"  archive extracts in cache: {', '.join(sorted(files))}", file=sys.stderr)
-    load_polls(a.data_dir, cluster_spaces, acc, a.hold, covered)
+    load_polls(a.data_dir, cluster_spaces, acc, a.hold, covered, rules)
 
     def centroid(c):
         ps = [meta[s]["latlng"] for s in cluster_spaces[c] if meta[s].get("latlng")]
@@ -418,9 +510,10 @@ def main():
                 place_id, n = c.split("~")
                 s = stand_ins[place_id].setdefault(c, {"key": c, "n_spaces": int(n), "last_day": ""})
                 s["last_day"] = max(s["last_day"], max(v[4]))
-        if not cells:
-            continue
+        # a period with nothing collected yet is published all the same, empty,
+        # so the page can show it as upcoming
         periods.append({"id": pid, "label": spec["label"], "start": spec["start"], "end": spec["end"],
+                        "term": spec["term"],
                         "sources": sorted(srcs[pid]), "days": len(days[pid]),
                         "cells": cells})
 
@@ -446,13 +539,20 @@ def main():
         "clusters": {pl["id"]: dict({"name": pl["name"], "slot": pl.get("slot"),
                                      "n_spaces": len(pl["spaces"]), "spaces": pl["spaces"],
                                      "centroid": centroid(pl["id"]),
-                                     "blockfaces": sorted({meta[s]["blockface"] for s in pl["spaces"]})},
+                                     "blockfaces": sorted({meta[s]["blockface"] for s in pl["spaces"]}),
+                                     # posted hours when some of its spaces can't be parked in:
+                                     # the page says so, and leaves them out of "free right now"
+                                     "no_parking": [{"why": r["why"], "side": r.get("side"), "dow": r["dow"],
+                                                     "weeks": r["weeks"], "start": r["start"], "end": r["end"],
+                                                     "spaces": [s for s in r["spaces"] if s in pl["spaces"]]}
+                                                    for r in rules if set(r["spaces"]) & set(pl["spaces"])]},
                                     **({"stand_ins": sorted(stand_ins[pl["id"]].values(),
                                                             key=lambda s: -s["n_spaces"])}
                                        if stand_ins.get(pl["id"]) else {}))
                      for pl in sorted(places, key=lambda q: q["id"])},
         "periods": periods,
-        "default_period": periods[0]["id"] if periods else None,
+        # for a page cached from before it chose the period itself, by date
+        "default_period": next((pr["id"] for pr in periods if pr["cells"]), None),
     }
     json.dump(payload, open(a.out, "w"), separators=(",", ":"))
     print(f"\nwrote {a.out} ({os.path.getsize(a.out)//1024} KB)")

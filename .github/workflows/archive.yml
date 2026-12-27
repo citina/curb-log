@@ -7,15 +7,16 @@ name: fold in new archive months
 # stay out of git (only May-June's is committed); the cache is what the page is
 # built from.
 #
-# The cache is cut to one set of places, so a change to tools/places.json also
-# runs this: build_data.py --stale-extracts names the cached months whose
-# extracts must be fetched again to recompute.
+# The cache is cut to one set of places and one set of posted no-parking hours,
+# so a change to tools/places.json or tools/no_parking.json also runs this:
+# build_data.py --stale-extracts names the cached months whose extracts must be
+# fetched again to recompute.
 on:
   schedule:
     - cron: "23 15 * * *"   # best-effort, which is fine here: a late run delays a month by a day
   push:
     branches: [main]
-    paths: [tools/places.json]
+    paths: [tools/places.json, tools/no_parking.json]
   workflow_dispatch:
 
 concurrency:
@@ -43,7 +44,7 @@ jobs:
           stale=" $(python3 build_data.py --stale-extracts | tr '\n' ' ') "
           for m in $(python3 fetch_history.py --list | sed 's/^Published months: //; s/,/ /g'); do
             [[ "$m" < "2026-07" ]] && continue      # May-June are in usc_may_jun.csv; nothing earlier exists
-            [[ "$m" > "2026-12" ]] && continue      # the study ends with Fall 2026 (PERIODS in build_data.py)
+            [[ "$m" > "2027-04" ]] && continue      # the last period ends 30 Apr 2027 (PERIODS in build_data.py)
             f="usc_${m/-/_}.csv"
             grep -q "\"$f\"" archive_cells.json && [[ "$stale" != *" $f "* ]] && continue
             # every sensored space nearby, not just the places, so a later change needs no refetch here

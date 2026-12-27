@@ -39,8 +39,8 @@ over that complete record, not a sample of it.
 Until a month's archive arrives, the page fills in from our own check of the
 live feed every five minutes, weekdays 8:00 am–4:30 pm. When the archive covers
 a day, it replaces those checks. The checks ran from 9 September to 9 December
-2026, and once both existed for the same days the two were compared:
-[how close the checks come](#how-close-the-checks-come).
+2026 and run again through Spring 2027. Once both existed for the same days the
+two were compared: [how close the checks come](#how-close-the-checks-come).
 
 **A sensor can be late or wrong.** On 11 September one sensor logged a car
 arriving within a minute but logged it leaving an hour late. The archive can't
@@ -52,12 +52,14 @@ hand isn't possible at this scale, so the page assumes the sensor record is righ
 The sensors went in on 12 May 2026, so the only history before term is summer.
 On these exact spaces midday vacancy ran about 49% in summer and 6% once classes
 began on 24 August. Summer and term are therefore never averaged together: the
-page shows one at a time, and "usually" in the live panel always means the
-term, never summer.
+page shows one at a time, and "usually" in the live panel always means a term,
+never summer.
 
-The term is closed. Classes ran from 24 August to 4 December 2026 and the study
-ends with them, so nothing later (finals, the winter recess, the spring term)
-is ever added to the Fall 2026 grid.
+Each term has its own grid, closed at its last day of classes: Fall 2026 ran
+from 24 August to 4 December 2026, and Spring 2027 runs from 11 January to
+30 April 2027. Days in between (finals, the winter recess) belong to neither.
+A new term's grid starts empty, so the page keeps opening on the last term, and
+"usually" keeps meaning it, until the new one has five weekdays of its own.
 
 ## Days left out
 
@@ -76,9 +78,43 @@ are left out of every pattern (weekdays only; the grid has no weekends):
 | 7–8 Dec | Study days |
 | 9–16 Dec | Final exams |
 | 17 Dec – 8 Jan | Winter recess (spring classes begin 11 Jan 2027) |
+| 18 Jan | Martin Luther King Jr. Day |
+| 15 Feb | Presidents' Day |
+| 15–19 Mar | Spring recess |
 
 Term dates are from [USC's academic calendar](https://usc.edu/academic-calendar/).
 The list lives in `NOT_NORMAL` at the top of `tools/build_data.py`.
+
+## Street cleaning
+
+On 36th St, parking is banned for street cleaning from 12 to 2 pm:
+
+| Side | Spaces | When |
+|---|---:|---|
+| North | 6 | 1st and 3rd Wednesday of the month |
+| South | 5 | 1st and 3rd Thursday of the month |
+
+A space you may not park in is not a free space. So during those hours these
+spaces count as taken, whatever their sensors say, both in the grid and in
+"free right now" (which also says how many are closed). The stretch's free
+count is then the open side's share free × the open side's spaces.
+
+Before 26 December 2026 the grid counted them by their sensors, and many read
+empty: on the cleaning days in September and October about two thirds of the
+north side and half of the south side sat vacant during the ban. Counting them
+as taken lowered Fall 2026's 12–2 cells on 36th St from about 4.3 to 2.4 spaces
+free on Wednesdays and from 2.6 to 1.4 on Thursdays. No other cell changed.
+
+Each of those cells is still an average over every Wednesday or Thursday in the
+term, 7 of 13 of which were cleaning days in Fall 2026. On a cleaning day expect
+fewer than the cell says, and on the others more.
+
+The schedule is StreetsLA's posted sweeping route (10P148), matched to each side
+of the block by [USC Street Parking](https://citina.github.io/la-streets/) from
+where the sweeping tickets are written. LADOT enforces the ban only in the weeks
+the sweeper comes, so the other weeks are left as the sensors read. The Vermont
+blocks have no sweeping schedule there (one sweeping ticket in all), so nothing
+is changed on Vermont. The list lives in `tools/no_parking.json`.
 
 ---
 
