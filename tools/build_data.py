@@ -51,10 +51,13 @@ from zoneinfo import ZoneInfo
 
 LA = ZoneInfo("America/Los_Angeles")
 
-# USC Fall 2026 classes began Monday 24 August 2026. Sensors on these blocks came
-# online 12 May 2026; nothing exists before that.
+# USC Fall 2026 classes ran Monday 24 August to Friday 4 December 2026. Sensors on
+# these blocks came online 12 May 2026; nothing exists before that. The study
+# ends with this term, so the term is closed at its last day of classes: polls
+# or archive months from later on (finals, recess, the spring term) belong to no
+# period and are never summed into it.
 PERIODS = [
-    {"id": "fall-2026",   "label": "Fall 2026 term", "start": "2026-08-24", "end": None},
+    {"id": "fall-2026",   "label": "Fall 2026 term", "start": "2026-08-24", "end": "2026-12-04"},
     {"id": "summer-2026", "label": "Summer 2026",    "start": "2026-05-12", "end": "2026-08-23"},
 ]
 DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

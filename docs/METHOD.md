@@ -29,7 +29,7 @@ publishes two feeds on data.lacity.org:
 
 - the **live feed**, each space's current state, fresh to the second;
 - the **archive**, a monthly log of every change, about two months late
-  (September's arrives in early November).
+  (September's arrived in late October, October's in early December).
 
 The city logs an event only when a space changes state, vacant to occupied or
 back. So between two events nothing changed, and **the status of every space is
@@ -38,7 +38,9 @@ over that complete record, not a sample of it.
 
 Until a month's archive arrives, the page fills in from our own check of the
 live feed every five minutes, weekdays 8:00 am–4:30 pm. When the archive covers
-a day, it replaces those checks.
+a day, it replaces those checks. The checks ran from 9 September to 9 December
+2026, and once both existed for the same days the two were compared:
+[how close the checks come](#how-close-the-checks-come).
 
 **A sensor can be late or wrong.** On 11 September one sensor logged a car
 arriving within a minute but logged it leaving an hour late. The archive can't
@@ -51,7 +53,11 @@ The sensors went in on 12 May 2026, so the only history before term is summer.
 On these exact spaces midday vacancy ran about 49% in summer and 6% once classes
 began on 24 August. Summer and term are therefore never averaged together: the
 page shows one at a time, and "usually" in the live panel always means the
-current term.
+term, never summer.
+
+The term is closed. Classes ran from 24 August to 4 December 2026 and the study
+ends with them, so nothing later (finals, the winter recess, the spring term)
+is ever added to the Fall 2026 grid.
 
 ## Days left out
 
@@ -147,6 +153,48 @@ a corner dot and a note, and never mixes it with whole-place data. A half hour's
 stand-in is dropped as soon as that half hour has any whole-place data, and the
 archive replaces checks outright. A stand-in understates what's free on the
 whole stretch if the new spaces are emptier, as Vermont's were in summer.
+
+### How close the checks come
+
+September's and October's archives arrived while the checks were still running,
+so for 31 teaching days (16 September – 30 October 2026) both exist and can be
+compared half hour by half hour. Earlier checks didn't cover all of Vermont.
+
+| Checks minus archive | Vermont (65) | 36th St (11) |
+|---|---|---|
+| Average over every half hour | +1.3 spaces | +0.15 |
+| Typical gap, one half hour on one day | 1.8 | 0.7 |
+| Days the checks read higher | 28 of 31 | 16 of 31 |
+| 11:00 am–1:30 pm, without 26 October | +1.25, on about 9 free | +0.4, on about 4 free |
+
+So the checks **overstate what's free on Vermont by about one space**, most at
+midday, when the fewest are free. Checking every five minutes is not the cause:
+at that pace sampling error is a fraction of a space and leans neither way.
+
+**The cause is the live feed.** Space by space, a check agrees with the archive
+about 94% of the time, and the feed runs a minute or two behind. Most of the
+rest is not timing: three quarters of the disagreement sits in stretches of 15
+minutes or more, and over half in stretches of an hour or more, where the
+archive holds a change the live feed never showed. On 5 October the archive has
+a car arriving in space C967 at 6:56 am and leaving at 4:30 pm; the live feed
+showed that space vacant in every check that day. The feed keeps the old state
+until the space's next change, or until it corrects itself hours later with no
+new event at all. At busy hours most spaces are taken, so a stale state is more
+often a wrong "vacant" than a wrong "occupied", and the errors don't cancel.
+
+**The feed can also fall behind wholesale.** On Monday 26 October it lagged all
+morning: at 11:30 the checks showed 34 free on Vermont and the archive 8. It had
+caught up by 2:30 pm. Nothing in a check shows this as it happens.
+
+Two consequences:
+
+- Days that still rest on checks read about a space high on Vermont, and their
+  half hours dip a little when the archive replaces them. When this was
+  measured, 21 of the term's 68 days were on checks (2 November – 4 December,
+  until November's and December's archives arrive): about 0.3 of a space across
+  the Vermont grid and at most 0.5 in any cell; on 36th St, under 0.2.
+- "Free right now" at the top of the page reads the same live feed, so it can
+  count a space that has in fact been taken.
 
 ### What's stored
 

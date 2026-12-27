@@ -340,7 +340,9 @@ function periodById(id) {
   return null;
 }
 function curPeriod() { return periodById(S.period) || (S.data.periods || [])[0] || null; }
-/* the open-ended period is the one we are living in — what "usual" means now */
+/* What "usual" means in the live panel: the open-ended period while one is
+   running, and once the study has closed (Fall 2026 ended 4 Dec) the newest
+   period, which is listed first — the term, never summer. */
 function livePeriod() {
   var ps = (S.data && S.data.periods) || [];
   for (var i = 0; i < ps.length; i++) if (!ps[i].end) return ps[i];
@@ -607,11 +609,13 @@ function viewPattern() {
           "covering");
   f.appendChild(st);
 
-  if (pr.end) {
+  /* a period other than the one "usual" refers to is the summer contrast; the
+     term has an end date too now, so having one no longer singles summer out */
+  if (pr !== livePeriod()) {
     f.appendChild(banner("<strong>" + pr.label + " does not predict term time.</strong> " +
       "Measured on these blocks, midday vacancy ran about 49% in summer and 6% once classes " +
       "resumed. Read this grid as a contrast, never as a forecast.", true));
-  } else if (pr.days < 5) {
+  } else if (!pr.end && pr.days < 5) {
     f.appendChild(banner("<strong>Too early to read the pattern.</strong> " + pr.days +
       (pr.days === 1 ? " weekday" : " weekdays") + " so far. The live numbers above are real; the grid " +
       "below fills in as polls accumulate and as LADOT publishes its archive — August lands in early October.", true));
@@ -703,8 +707,7 @@ function clusterCard(c) {
   var info = S.data.clusters[c];
   var card = el("div", "card");
   card.appendChild(el("h2", null, place(c)));
-  card.appendChild(el("p", "hint", info.n_spaces + " sensored spaces · " + info.blockfaces.join(", ") +
-    " · each cell is a half hour: the number is the average spaces free across it, colour is the share free."));
+  card.appendChild(el("p", "hint", info.n_spaces + " sensored spaces · " + info.blockfaces.join(", ")));
 
   var ns = nSlots();
   var scroll = el("div", "grid-scroll");

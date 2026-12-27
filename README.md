@@ -134,11 +134,12 @@ five minutes, and each run appends one line to `tools/data/ci/`:
 | Notifications | e-mail on a failed run, on recovery, and on auto-disable |
 
 The token is a fine-grained one limited to this repository with Actions: read and
-write, and it lives only in cron-job.org. **It expires on 10 November 2026**, and
-polling stops dead that day, so renew it before then and update this date. GitHub
-shows it under Settings → Developer settings → Personal access tokens →
-Fine-grained tokens; the new value replaces the old one in the job's
-`Authorization` header. An expired token answers 401 rather than 204, which the
+write, and it lives only in cron-job.org. **It was set to expire on 9 December
+2026, and polling stopped that day**: the last poll is 3:20 pm, five days after
+classes ended, so the term's grid lost nothing. To poll again, make a new token
+(GitHub shows them under Settings → Developer settings → Personal access tokens →
+Fine-grained tokens) and put it in the job's `Authorization` header. An expired
+token answers 401 rather than 204, which the
 job's failure e-mail surfaces instead of the polling just going quiet. The
 dispatches after 4:30 poll nothing (`poll_live.py` applies the exact window), but
 the 4:30 one still publishes the day's last half hour.
@@ -181,7 +182,7 @@ half-hour cells from 8am to 4:30pm, segmented by period:
 | Period | From | Source |
 |---|---|---|
 | Summer 2026 | 12 May (sensors installed) – 23 Aug | archive |
-| Fall 2026 term | 24 Aug (classes began) – now | polls, then archive as it publishes |
+| Fall 2026 term | 24 Aug (classes began) – 4 Dec (classes ended) | polls, then archive as it publishes |
 
 They are aggregated separately and never averaged together. On these exact
 spaces midday vacancy ran ~49% in summer and ~6% in term; a blended figure is
@@ -209,9 +210,19 @@ no recompute.
 nearby) is committed; later months' extracts stay out of git, and
 `fetch_history.py` re-streams any month.
 
-Validation of polling against the archive needs *overlapping* days. Polling began
-9 September, so the first overlap arrives with the September file (~early
-November); August's file cannot validate anything.
+**The study ends with Fall 2026**, so the term is closed at 4 December in
+`PERIODS` and `archive.yml` folds in no month after 2026-12. Through 30 October
+the term's grid is the archive; 2 November – 4 December (21 of 68 teaching days)
+stays on polls until LADOT publishes November (due about early January 2027) and
+December (about early February), which `archive.yml` folds in on its daily check
+with no one touching anything.
+
+**Polls validated against the archive, December 2026.** On the 31 teaching days
+both cover (16 September – 30 October), the polls read **+1.3 spaces high on
+Vermont** per half hour (+0.15 on 36th St). The cause is the live feed, not the
+cadence: it misses some changes and shows a stale state until the space's next
+one, and on 26 October it lagged for a whole morning. Detail and numbers are in
+[METHOD.md](docs/METHOD.md#how-close-the-checks-come).
 
 ## Caveats found the hard way
 

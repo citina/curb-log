@@ -43,6 +43,7 @@ jobs:
           stale=" $(python3 build_data.py --stale-extracts | tr '\n' ' ') "
           for m in $(python3 fetch_history.py --list | sed 's/^Published months: //; s/,/ /g'); do
             [[ "$m" < "2026-07" ]] && continue      # May-June are in usc_may_jun.csv; nothing earlier exists
+            [[ "$m" > "2026-12" ]] && continue      # the study ends with Fall 2026 (PERIODS in build_data.py)
             f="usc_${m/-/_}.csv"
             grep -q "\"$f\"" archive_cells.json && [[ "$stale" != *" $f "* ]] && continue
             # every sensored space nearby, not just the places, so a later change needs no refetch here
